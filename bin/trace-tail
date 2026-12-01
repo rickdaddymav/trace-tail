@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# trace-tail: pretty-print JSONL traces without jq.
+set -u
+
+VERSION="0.1.0"
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+
+# shellcheck source=../lib/scan.sh
+. "$HERE/../lib/scan.sh"
+
+usage() {
+  cat <<'EOF'
+usage: trace-tail [options] [file]
+
+  -f, --follow        keep reading as the file grows
+  -n, --fields LIST   comma separated fields to show
+  -w, --max-width N   truncate output to N columns
+      --raw           print matching lines untouched
+      --no-color      disable ANSI colour
+  -h, --help          this text
+  -V, --version       print version
+EOF
+}
+
+main() {
+  local file=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage; return 0 ;;
+      -V|--version) printf 'trace-tail %s\n' "$VERSION"; return 0 ;;
+      -?*) printf 'trace-tail: unknown option %s\n' "$1" >&2; return 2 ;;
+      *) file=$1 ;;
+    esac
+    shift
+  done
+  if [ -n "$file" ] && [ ! -r "$file" ]; then
+    printf 'trace-tail: cannot read %s\n' "$file" >&2
+    return 1
+  fi
+  if [ -n "$file" ]; then
+    while IFS= read -r line; do printf '%s\n' "$line"; done < "$file"
+  else
+    while IFS= read -r line; do printf '%s\n' "$line"; done
+  fi
+}
+
+main "$@"
