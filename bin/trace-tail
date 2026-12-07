@@ -2,11 +2,14 @@
 # trace-tail: pretty-print JSONL traces without jq.
 set -u
 
-VERSION="0.1.0"
+VERSION="0.3.0"
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+LIB="$HERE/../lib"
 
 # shellcheck source=../lib/scan.sh
-. "$HERE/../lib/scan.sh"
+. "$LIB/scan.sh"
+# shellcheck source=../lib/emit.sh
+. "$LIB/emit.sh"
 
 usage() {
   cat <<'EOF'
@@ -23,24 +26,62 @@ EOF
 }
 
 main() {
-  local file=""
+  local file="" follow=0 raw=0 fields="" width=0 cfg cfg_width
+
   while [ $# -gt 0 ]; do
     case "$1" in
+      -f|--follow) follow=1 ;;
+      -n|--fields) shift; fields=${1-} ;;
+      -w|--max-width) shift; width=${1-} ;;
+      --raw) raw=1 ;;
+      --no-color) TT_COLOR=0 ;;
       -h|--help) usage; return 0 ;;
       -V|--version) printf 'trace-tail %s\n' "$VERSION"; return 0 ;;
+      --) shift; break ;;
       -?*) printf 'trace-tail: unknown option %s\n' "$1" >&2; return 2 ;;
       *) file=$1 ;;
     esac
     shift
   done
+  if [ $# -gt 0 ]; then file=$1; fi
+
+  case "$width" in
+    ""|*[!0-9]*) printf 'trace-tail: --max-width expects a number\n' >&2; return 2 ;;
+  esac
+
+  cfg=${TRACE_TAIL_CONFIG:-${XDG_CONFIG_HOME:-${HOME:-.}/.config}/trace-tail/config.toml}
+  if [ -z "$fields" ]; then
+    fields=$(tt_config_get "$cfg" fields) || fields=""
+  fi
+  if [ "$width" = "0" ]; then
+    cfg_width=$(tt_config_get "$cfg" max_width) || cfg_width=""
+    case "$cfg_width" in
+      ""|*[!0-9]*) : ;;
+      *) width=$cfg_width ;;
+    esac
+  fi
+
+  TT_FIELDS=$fields
+  TT_WIDTH=$width
+  TT_RAW=$raw
+  tt_init_color
+
   if [ -n "$file" ] && [ ! -r "$file" ]; then
     printf 'trace-tail: cannot read %s\n' "$file" >&2
     return 1
   fi
+  if [ "$follow" = "1" ]; then
+    if [ -z "$file" ]; then
+      printf 'trace-tail: --follow needs a file argument\n' >&2
+      return 2
+    fi
+    tail -n 0 -F "$file" 2>/dev/null | tt_stream
+    return 0
+  fi
   if [ -n "$file" ]; then
-    while IFS= read -r line; do printf '%s\n' "$line"; done < "$file"
+    tt_stream < "$file"
   else
-    while IFS= read -r line; do printf '%s\n' "$line"; done
+    tt_stream
   fi
 }
 

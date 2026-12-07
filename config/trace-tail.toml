@@ -1,0 +1,4 @@
+# trace-tail defaults, read from ${XDG_CONFIG_HOME:-~/.config}/trace-tail/config.toml
+
+fields = "level,msg,host,rcode"
+max_width = 120
