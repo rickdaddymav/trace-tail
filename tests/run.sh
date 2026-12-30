@@ -43,6 +43,10 @@ nested='{"msg":"x","ctx":{"a":1},"tail":"z"}'
 check "after nested" "z" "$(tt_get "$nested" tail)"
 check "nested marker" "ctx={...}" "$(tt_render "$nested" | awk '{ print $4 }')"
 
+arr='{"msg":"list","tags":["a","b"],"id":7}'
+check "after array" "7" "$(tt_get "arr" id 2>/dev/null || tt_get "$arr" id)"
+check "array marker" "tags={...}" "$(tt_render "$arr" | awk '{ print $4 }')"
+
 TT_COLOR=0
 tt_init_color
 TT_WIDTH=0
